@@ -2,54 +2,151 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
-![Safety](https://img.shields.io/badge/mode-non--executing-55D59E)
+![Mode](https://img.shields.io/badge/mode-non--executing-55D59E)
 ![License](https://img.shields.io/badge/license-MIT-9D73FF)
 
-**PHANTOM** is a backend-first detection-validation platform for purple-team workflows. It maps MITRE ATT&CK techniques to deterministic synthetic telemetry and approved, pre-generated fixture observations, stores local run history, and exposes coverage reporting through a documented API.
+## What PHANTOM is for
 
-> **No live adversary activity.** PHANTOM never executes commands, inspects host state, enumerates processes or services, queries system information, creates network traffic, or connects to endpoint/security tools. Scenario runs are synthetic; the fixture connector accepts analyst-supplied JSON only and never retrieves or triggers telemetry itself.
+**PHANTOM is a backend-first detection-validation service for purple-team and detection-engineering workflows.** It gives defenders a controlled way to record a MITRE ATT&CK technique, model the visibility they expect to receive, score that coverage, and identify the weakest tested area.
 
-## Capabilities
+The project is designed for a common defensive question:
 
-- Five MITRE ATT&CK-mapped scenario fixtures
-- Explicit lab-authorization gate for every run or fixture import
-- Durable local SQLite run history, configurable with `PHANTOM_DATABASE_PATH`
-- Deterministic detection outcomes, coverage scoring, and risk-gap reports
-- Pre-generated fixture-import connector for approved EDR/SIEM exports
-- OpenAPI documentation and automated API tests
-- Locked dependencies, wheel packaging, Docker configuration, and GitHub Actions CI
+> *If a technique is observed in our environment, do our detection workflows produce useful visibility and an analyst-ready result?*
 
-## Run locally
+PHANTOM answers that question with deterministic scenario fixtures and approved, pre-generated observation imports. It is deliberately useful for API integration tests, reporting pipelines, training exercises, and detection-content demonstrations without becoming an endpoint-control or attack-execution tool.
 
-```bash
-uv sync --group dev
-uv run uvicorn phantom_api.main:app
+> **Strict boundary:** PHANTOM never runs commands, invokes PowerShell, scans a host, enumerates services or processes, creates network traffic, or connects to an endpoint agent, EDR, SIEM, cloud tenant, or threat-intelligence service. It models observations supplied by its scenario catalog or by an authorized caller.
+
+---
+
+## Core use cases
+
+### 1. Detection-validation fixtures
+
+An engineer can create a known-safe run for a technique and obtain a stable result structure for use in reports, CI checks, or downstream test suites.
+
+For example, a `process-discovery` scenario represents the defensive visibility expected for ATT&CK **T1057 — Process Discovery**. PHANTOM returns a completed run, synthetic telemetry metadata, an expected detection result, and a coverage score. No host process enumeration occurs.
+
+### 2. Approved telemetry-export analysis
+
+Organizations often have exported or pre-generated JSON from an EDR, SIEM, or lab environment. The fixture-import connector accepts that caller-provided data, maps the declared technique IDs to PHANTOM’s catalog, and incorporates the results into coverage reporting.
+
+The connector is intentionally **inbound only**: it does not authenticate to third-party services, fetch remote data, or trigger collection.
+
+### 3. Coverage and gap reporting
+
+PHANTOM aggregates stored runs into an API report containing:
+
+- number of unique ATT&CK techniques tested;
+- number of completed validation records;
+- number of expected detections triggered;
+- average coverage score;
+- the lowest-scoring technique, reported as the current risk gap; and
+- a clear statement of whether the report includes synthetic or pre-generated fixture data.
+
+### 4. Portfolio-grade API engineering
+
+The project demonstrates typed FastAPI contracts, input validation, SQLite persistence, deterministic service logic, isolated tests, package builds, Docker configuration, dependency locking, CI, and documented safety constraints.
+
+---
+
+## What PHANTOM does **not** do
+
+PHANTOM is not:
+
+- an attack framework;
+- a red-team agent;
+- an endpoint-management system;
+- an EDR or SIEM replacement;
+- a network scanner or credential-access tool;
+- a live connector for external security platforms; or
+- an automated remediation product.
+
+The application records validation evidence. It does not generate or execute adversary activity.
+
+---
+
+## Scenario catalog
+
+The built-in catalog is intentionally small and deterministic so its behavior is easy to test and explain.
+
+| Scenario | ATT&CK technique | Category | Deterministic baseline coverage |
+|---|---|---:|---:|
+| Process Discovery Visibility | `T1057` | Discovery | 92% |
+| PowerShell Observation | `T1059.001` | Execution | 68% |
+| System Information Discovery Visibility | `T1082` | Discovery | 84% |
+| Network Configuration Visibility | `T1016` | Discovery | 76% |
+| Service Discovery Visibility | `T1007` | Discovery | 55% |
+
+Each catalog item is machine-validated at application startup. A scenario is rejected unless it is explicitly marked safe and uses the `synthetic_telemetry` execution mode.
+
+---
+
+## Data flow
+
+```text
+API client / CI job / analyst tool
+              │
+              ▼
+      FastAPI validation layer
+              │
+      ┌───────┴───────────────────────────┐
+      │                                   │
+      ▼                                   ▼
+Synthetic scenario run          Approved fixture import
+      │                                   │
+      └──────────────┬────────────────────┘
+                     ▼
+        Deterministic coverage evaluator
+                     │
+                     ▼
+           SQLite validation repository
+                     │
+                     ▼
+   Run history, technique metrics, and gap report
 ```
 
-The service is API-only. Use the OpenAPI route exposed by your deployment (`/docs`) or your preferred HTTP client.
+### Synthetic scenario runs
 
-Quality gates:
+`POST /api/runs` accepts a known `scenario_id`, an environment label, and `lab_authorized: true`. PHANTOM creates a completed record with:
 
-```bash
-uv run pytest -q
-uv run python -m compileall -q phantom_api
-```
+- `execution_mode: "synthetic_telemetry"`;
+- `telemetry.synthetic: true`;
+- `host_activity_performed: false`;
+- `network_activity_performed: false`; and
+- a deterministic detection outcome and coverage score from the catalog.
 
-Docker:
+### Fixture imports
 
-```bash
-docker compose up --build
-```
+`POST /api/connectors/fixture-import` accepts an authorized source label plus pre-generated observations. Each observation contains a technique ID, detection outcome, and timestamp. PHANTOM stores it as `execution_mode: "imported_fixture"`.
 
-## API workflow
+Imported records are not synthetic, but PHANTOM still guarantees it performed no host or network activity. A detection marked `false` produces a coverage score of `0`; a detection marked `true` uses the corresponding catalog baseline.
 
-Set `PHANTOM_URL` to the base URL for your running deployment, then list safe scenarios:
+---
+
+## API reference
+
+The OpenAPI interface is exposed by the service at `/docs`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Returns operational status and the service’s synthetic-only mode. |
+| `GET` | `/api/scenarios` | Lists the safe, built-in ATT&CK scenario catalog. |
+| `POST` | `/api/runs` | Creates one explicit, authorized synthetic validation record. |
+| `POST` | `/api/connectors/fixture-import` | Stores approved pre-generated observations without contacting a live tool. |
+| `GET` | `/api/runs` | Returns stored validation records, newest first. |
+| `GET` | `/api/runs/{run_id}` | Returns one stored record. |
+| `GET` | `/api/reports/latest` | Returns coverage metrics, priority gap, and safety context. |
+
+### Example workflow
+
+Set `PHANTOM_URL` to the base URL of the deployment you are using.
 
 ```bash
 curl "$PHANTOM_URL/api/scenarios"
 ```
 
-Create an explicitly authorized synthetic run:
+Create a safe validation record:
 
 ```bash
 curl -X POST "$PHANTOM_URL/api/runs" \
@@ -61,14 +158,14 @@ curl -X POST "$PHANTOM_URL/api/runs" \
   }'
 ```
 
-Read history and the latest report:
+Read the history and coverage report:
 
 ```bash
 curl "$PHANTOM_URL/api/runs"
 curl "$PHANTOM_URL/api/reports/latest"
 ```
 
-Import an approved, pre-generated fixture export. PHANTOM processes only the JSON in this request; it does not connect to or query a live tool:
+Import an approved pre-generated observation:
 
 ```bash
 curl -X POST "$PHANTOM_URL/api/connectors/fixture-import" \
@@ -85,48 +182,57 @@ curl -X POST "$PHANTOM_URL/api/connectors/fixture-import" \
   }'
 ```
 
-## API surface
+---
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/health` | Service readiness and operation mode |
-| `GET` | `/api/scenarios` | Safe scenario catalog |
-| `POST` | `/api/runs` | Create an authorized synthetic run |
-| `POST` | `/api/connectors/fixture-import` | Ingest pre-generated approved fixture observations |
-| `GET` | `/api/runs` | Persistent history, newest first |
-| `GET` | `/api/runs/{run_id}` | One stored run |
-| `GET` | `/api/reports/latest` | Aggregate coverage report |
+## Storage and configuration
 
-## Architecture
-
-```text
-API client / OpenAPI consumer
-          │
-          ▼
-FastAPI application
-      │       │
-      │       ├── Scenario catalog and authorization gate
-      │       ├── Synthetic-run and fixture-import services
-      │       ├── Detection/coverage evaluator
-      │       └── SQLite repository
-      ▼
-Local durable validation data
-```
-
-See [docs/architecture.md](docs/architecture.md) for component boundaries and extension seams.
-
-## Configuration
+PHANTOM uses a local SQLite repository. It is intentionally simple enough for a self-contained portfolio project while still demonstrating durable data handling.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PHANTOM_DATABASE_PATH` | `data/phantom.sqlite3` | Local SQLite path for run records |
+| `PHANTOM_DATABASE_PATH` | `data/phantom.sqlite3` | Filesystem path for local run history. |
 
-No credentials or external security-platform configuration are accepted by this MVP.
+SQLite files are ignored by Git. The service does not accept security-platform credentials or external connector configuration.
+
+---
+
+## Run and verify
+
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync --group dev
+uv run uvicorn phantom_api.main:app
+```
+
+Run the quality gates:
+
+```bash
+uv run pytest -q
+uv run python -m compileall -q phantom_api
+uv build
+```
+
+Docker configuration is included for containerized API deployment:
+
+```bash
+docker compose up --build
+```
+
+---
+
+## Production evolution
+
+PHANTOM intentionally stops short of enterprise claims. A production deployment would need authentication, role-based authorization, audited approvals, database migrations, multi-environment tenancy, retention controls, signing for scenario packages, encryption/backups, observability, and carefully reviewed read-only data adapters.
+
+Those additions should preserve PHANTOM’s core rule: **the service may analyze stored or caller-provided validation evidence, but it must not execute activity on a target system.**
+
+---
 
 ## Safety and responsible use
 
-PHANTOM is appropriate for authorized security education, defensive workflow design, reporting demonstrations, and synthetic-data validation. It is intentionally not an attack framework or endpoint-control tool.
+PHANTOM is for authorized defensive engineering, education, controlled research labs, and validation of detection/reporting workflows.
 
-The maintainer does not authorize misuse; each operator is responsible for obtaining permission and complying with applicable law, organizational policy, and provider terms. This project does not grant permission to test systems or data you do not own or control.
+The maintainer does not authorize misuse. Every operator is responsible for obtaining permission and complying with applicable law, organizational policy, and provider terms. This project does not grant permission to test systems, data, or accounts you do not own or control.
 
-Read [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before extending the project. PHANTOM is released under the [MIT License](LICENSE).
+Read [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/architecture.md](docs/architecture.md) before extending the project. PHANTOM is released under the [MIT License](LICENSE).
