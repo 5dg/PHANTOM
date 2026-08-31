@@ -1,0 +1,13 @@
+services:
+  phantom:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      PHANTOM_DATABASE_PATH: /app/data/phantom.sqlite3
+    volumes:
+      - phantom-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  phantom-data:
