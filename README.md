@@ -142,6 +142,10 @@ PHANTOM is appropriate for authorized security education, defensive workflow des
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes.
 - The project is released under the [MIT License](LICENSE).
 
+## Responsible-use notice
+
+PHANTOM is provided for authorized defensive research, security education, and controlled validation workflows. The maintainer does not authorize misuse; each operator is responsible for obtaining permission and complying with applicable law, organizational policy, and provider terms. This notice does not grant permission to test systems or data you do not own or control.
+
 ## Roadmap
 
-The next safe milestones are scenario packages with schema validation, richer detection-quality explanations, saved report exports, testable approved data adapters that consume **pre-generated** fixtures, user authentication, audit events, and deployment guides. Any future integration must preserve the synthetic-only default and require a reviewed adapter boundary.
+The next safe milestones are scenario packages with schema validation, richer detection-quality explanations, saved report exports, testable approved data adapters that consume **pre-generated** fixtures, user authentication, audit events, and deployment guides. Any future integration must preserve the non-executing default and require a reviewed adapter boundary.
