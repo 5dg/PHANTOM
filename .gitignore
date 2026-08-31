@@ -2,7 +2,6 @@
 __pycache__/
 .pytest_cache/
 *.py[cod]
-uv.lock
 build/
 *.egg-info/
 data/*.sqlite3

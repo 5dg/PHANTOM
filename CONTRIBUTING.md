@@ -4,7 +4,7 @@ PHANTOM welcomes contributions that improve safe, synthetic detection-validation
 
 ## Non-negotiable safety boundary
 
-Contributions must not add live adversary execution, shell/PowerShell invocation, host inspection, credential access, persistence, scanning, lateral movement, endpoint control, or network activity. New scenarios must remain deterministic synthetic telemetry fixtures.
+Contributions must not add live adversary execution, shell/PowerShell invocation, host inspection, credential access, persistence, scanning, lateral movement, endpoint control, network activity, or live third-party integrations. New dashboard scenarios must remain deterministic synthetic telemetry fixtures; connector work may only process analyst-supplied, pre-generated data.
 
 ## Development
 

@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from phantom_api.safety import validate_synthetic_catalog
 from phantom_api.storage import RunRepository
 
 PROJECT_ROOT = Path(__file__).parents[1]
@@ -79,6 +80,19 @@ class RunRequest(BaseModel):
     environment: str = Field(default="Research Lab", min_length=2, max_length=120)
 
 
+class FixtureObservation(BaseModel):
+    technique_id: str = Field(min_length=3, max_length=20)
+    detection_triggered: bool
+    observed_at: datetime
+
+
+class FixtureImportRequest(BaseModel):
+    lab_authorized: bool = False
+    source: str = Field(min_length=3, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    environment: str = Field(default="Research Lab", min_length=2, max_length=120)
+    observations: list[FixtureObservation] = Field(min_length=1, max_length=100)
+
+
 def configured_database_path() -> Path:
     value = os.environ.get("PHANTOM_DATABASE_PATH")
     return Path(value).expanduser() if value else DEFAULT_DATABASE_PATH
@@ -86,6 +100,10 @@ def configured_database_path() -> Path:
 
 def scenario_by_id(scenario_id: str) -> dict[str, Any] | None:
     return next((item for item in SAFE_SCENARIOS if item["id"] == scenario_id), None)
+
+
+def scenario_by_technique_id(technique_id: str) -> dict[str, Any] | None:
+    return next((item for item in SAFE_SCENARIOS if item["technique_id"] == technique_id), None)
 
 
 def generate_synthetic_run(scenario: dict[str, Any], environment: str) -> dict[str, Any]:
@@ -117,11 +135,50 @@ def generate_synthetic_run(scenario: dict[str, Any], environment: str) -> dict[s
     }
 
 
+def generate_imported_fixture_run(
+    scenario: dict[str, Any],
+    observation: FixtureObservation,
+    environment: str,
+    source: str,
+) -> dict[str, Any]:
+    coverage_score = scenario["coverage_score"] if observation.detection_triggered else 0
+    return {
+        "id": str(uuid4()),
+        "scenario_id": scenario["id"],
+        "technique_id": scenario["technique_id"],
+        "technique_name": scenario["technique_name"],
+        "category": scenario["category"],
+        "environment": environment.strip(),
+        "status": "completed",
+        "execution_mode": "imported_fixture",
+        "started_at": observation.observed_at.isoformat(),
+        "completed_at": observation.observed_at.isoformat(),
+        "telemetry": {
+            "synthetic": False,
+            "host_activity_performed": False,
+            "network_activity_performed": False,
+            "event_type": "phantom.imported_fixture_observation",
+            "source": f"Approved fixture import: {source}",
+        },
+        "detection": {
+            "triggered": observation.detection_triggered,
+            "quality": "high" if observation.detection_triggered and coverage_score >= 85 else "recorded",
+            "rule_id": f"PHANTOM-{scenario['technique_id'].replace('.', '-')}",
+        },
+        "coverage_score": coverage_score,
+    }
+
+
 def build_report(runs: list[dict[str, Any]]) -> dict[str, Any]:
     coverage = round(sum(run["coverage_score"] for run in runs) / len(runs)) if runs else 0
     detections = sum(1 for run in runs if run["detection"]["triggered"])
     highest_risk_gap = min(runs, key=lambda run: run["coverage_score"], default=None)
     environments = sorted({run["environment"] for run in runs})
+    safety_note = (
+        "Results include pre-generated fixture telemetry; no host or network activity is performed by PHANTOM."
+        if any(run["execution_mode"] == "imported_fixture" for run in runs)
+        else "All results are generated from synthetic telemetry; no host or network activity is performed."
+    )
     return {
         "environment": environments[0] if len(environments) == 1 else "Multiple research environments",
         "techniques_tested": len({run["technique_id"] for run in runs}),
@@ -137,12 +194,13 @@ def build_report(runs: list[dict[str, Any]]) -> dict[str, Any]:
             if highest_risk_gap
             else None
         ),
-        "safety_note": "All results are generated from synthetic telemetry; no host or network activity is performed.",
+        "safety_note": safety_note,
     }
 
 
 def create_app(database_path: Path | str | None = None) -> FastAPI:
     """Create PHANTOM with a configurable local SQLite database."""
+    validate_synthetic_catalog(SAFE_SCENARIOS)
     repository = RunRepository(database_path or configured_database_path())
     application = FastAPI(
         title="PHANTOM",
@@ -183,6 +241,27 @@ def create_app(database_path: Path | str | None = None) -> FastAPI:
 
         run = generate_synthetic_run(scenario, payload.environment)
         return request.app.state.repository.record(run)
+
+    @application.post("/api/connectors/fixture-import", status_code=status.HTTP_201_CREATED)
+    def import_fixture(payload: FixtureImportRequest, request: Request) -> dict[str, Any]:
+        if not payload.lab_authorized:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Explicit lab authorization is required.",
+            )
+        scenarios = [scenario_by_technique_id(item.technique_id) for item in payload.observations]
+        if any(scenario is None for scenario in scenarios):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="One or more observations use an unsupported technique.",
+            )
+        imported_runs = [
+            request.app.state.repository.record(
+                generate_imported_fixture_run(scenario, observation, payload.environment, payload.source)
+            )
+            for scenario, observation in zip(scenarios, payload.observations, strict=True)
+        ]
+        return {"imported_count": len(imported_runs), "runs": imported_runs}
 
     @application.get("/api/reports/latest")
     def latest_report(request: Request) -> dict[str, Any]:

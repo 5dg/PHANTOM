@@ -33,11 +33,12 @@ PHANTOM demonstrates detection-validation product workflows without gaining acce
 
 ## Safety invariants
 
-1. Scenario runs emit structured metadata only.
-2. `host_activity_performed` and `network_activity_performed` are always `false`.
-3. The API requires `lab_authorized: true` before creating an observation.
-4. The application has no shell, subprocess, network-client, endpoint-agent, cloud, SIEM, or EDR integration.
-5. SQLite records contain synthetic project data only.
+1. Dashboard scenario runs emit structured synthetic metadata only.
+2. The fixture connector accepts analyst-supplied, pre-generated observations; it does not retrieve, execute, or trigger activity.
+3. `host_activity_performed` and `network_activity_performed` are always `false`.
+4. The API requires `lab_authorized: true` before creating or importing an observation.
+5. The application has no shell, subprocess, network-client, endpoint-agent, cloud, SIEM, or EDR integration.
+6. SQLite records contain local project data only.
 
 ## Extension seams
 

@@ -2,12 +2,12 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
-![Safety](https://img.shields.io/badge/mode-synthetic--only-55D59E)
+![Safety](https://img.shields.io/badge/mode-non--executing-55D59E)
 ![License](https://img.shields.io/badge/license-MIT-9D73FF)
 
-**PHANTOM** is a safe-by-design detection-validation platform for purple-team workflows. It maps MITRE ATT&CK techniques to **deterministic synthetic telemetry**, stores local run history, and surfaces coverage gaps through a responsive dashboard and documented API.
+**PHANTOM** is a safe-by-design detection-validation platform for purple-team workflows. It maps MITRE ATT&CK techniques to deterministic synthetic telemetry and **approved, pre-generated telemetry fixtures**, stores local run history, and surfaces coverage gaps through a responsive dashboard and documented API.
 
-> **No live adversary activity.** PHANTOM never executes commands, inspects host state, enumerates processes or services, queries system information, creates network traffic, or connects to endpoint/security tools. Every run is an in-memory-style synthetic observation durably stored in a local SQLite database.
+> **No live adversary activity.** PHANTOM never executes commands, inspects host state, enumerates processes or services, queries system information, creates network traffic, or connects to endpoint/security tools. Dashboard runs are synthetic; the optional fixture connector accepts analyst-supplied, pre-generated JSON only and never retrieves or triggers telemetry itself.
 
 ## Why it exists
 
@@ -76,6 +76,23 @@ curl http://127.0.0.1:8000/api/runs
 curl http://127.0.0.1:8000/api/reports/latest
 ```
 
+Import an approved, pre-generated fixture export. This endpoint accepts the JSON provided in the request body only; it does not connect to or query a live tool:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/connectors/fixture-import \
+  -H 'content-type: application/json' \
+  -d '{
+    "lab_authorized":true,
+    "source":"approved-edr-export",
+    "environment":"Authorized Lab",
+    "observations":[{
+      "technique_id":"T1057",
+      "detection_triggered":false,
+      "observed_at":"2026-08-31T12:00:00+00:00"
+    }]
+  }'
+```
+
 ## API surface
 
 | Method | Path | Purpose |
@@ -84,6 +101,7 @@ curl http://127.0.0.1:8000/api/reports/latest
 | `GET` | `/api/health` | Service readiness and operation mode |
 | `GET` | `/api/scenarios` | Safe scenario catalog |
 | `POST` | `/api/runs` | Create an authorized synthetic run |
+| `POST` | `/api/connectors/fixture-import` | Ingest pre-generated approved fixture observations |
 | `GET` | `/api/runs` | Persistent history, newest first |
 | `GET` | `/api/runs/{run_id}` | One stored run |
 | `GET` | `/api/reports/latest` | Aggregate coverage report |
