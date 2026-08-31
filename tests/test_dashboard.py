@@ -1,10 +1,9 @@
 from fastapi.testclient import TestClient
 
+from phantom_api.main import app
 
-def test_dashboard_is_served_with_safety_boundary(client: TestClient):
 
-    response = client.get("/")
+def test_api_root_does_not_serve_a_web_dashboard():
+    response = TestClient(app).get("/")
 
-    assert response.status_code == 200
-    assert "PHANTOM" in response.text
-    assert "Synthetic telemetry only" in response.text
+    assert response.status_code == 404

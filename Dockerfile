@@ -11,8 +11,6 @@ RUN addgroup --system phantom && adduser --system --ingroup phantom phantom
 COPY pyproject.toml README.md ./
 COPY phantom_api ./phantom_api
 RUN pip install --no-cache-dir .
-
-COPY frontend ./frontend
 RUN mkdir -p /app/data && chown -R phantom:phantom /app
 
 USER phantom

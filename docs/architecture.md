@@ -7,18 +7,14 @@ PHANTOM demonstrates detection-validation product workflows without gaining acce
 ## Components
 
 ```text
-┌──────────────────────┐
-│ Browser dashboard    │
-│ - scenario selector  │
-│ - report/history UI  │
-└──────────┬───────────┘
-           │ HTTP
-┌──────────▼───────────┐
-│ FastAPI application  │
-│ - input validation   │
-│ - authorization gate │
-│ - OpenAPI docs       │
-└──────┬─────────┬─────┘
+API client / OpenAPI consumer
+          │ HTTP
+┌─────────▼───────────┐
+│ FastAPI application │
+│ - input validation  │
+│ - authorization gate│
+│ - OpenAPI docs      │
+└──────┬─────────┬────┘
        │         │
 ┌──────▼───┐ ┌───▼──────────────────┐
 │ Catalog  │ │ Synthetic run service │

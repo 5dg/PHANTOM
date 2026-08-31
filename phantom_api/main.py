@@ -5,14 +5,12 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, status
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from phantom_api.safety import validate_synthetic_catalog
 from phantom_api.storage import RunRepository
 
 PROJECT_ROOT = Path(__file__).parents[1]
-DASHBOARD_FILE = PROJECT_ROOT / "frontend" / "dashboard" / "index.html"
 DEFAULT_DATABASE_PATH = PROJECT_ROOT / "data" / "phantom.sqlite3"
 
 SAFE_SCENARIOS = [
@@ -266,10 +264,6 @@ def create_app(database_path: Path | str | None = None) -> FastAPI:
     @application.get("/api/reports/latest")
     def latest_report(request: Request) -> dict[str, Any]:
         return build_report(request.app.state.repository.list_runs(limit=200))
-
-    @application.get("/", include_in_schema=False)
-    def dashboard() -> FileResponse:
-        return FileResponse(DASHBOARD_FILE)
 
     return application
 
