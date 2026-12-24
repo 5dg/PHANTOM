@@ -18,6 +18,6 @@ def test_report_summarizes_completed_synthetic_runs_and_detection_coverage(clien
     assert report["environment"] == "Research Lab"
     assert report["techniques_tested"] == 2
     assert report["detections_triggered"] == 2
-    assert report["coverage"] == 80
+    assert report["coverage"] == 63
     assert report["highest_risk_gap"]["technique_id"] == "T1059.001"
     assert "synthetic telemetry" in report["safety_note"]

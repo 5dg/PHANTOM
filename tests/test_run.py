@@ -16,4 +16,7 @@ def test_authorized_run_generates_only_synthetic_telemetry_and_score(client: Tes
     assert run["telemetry"]["synthetic"] is True
     assert run["telemetry"]["host_activity_performed"] is False
     assert run["detection"]["triggered"] is True
-    assert run["coverage_score"] == 92
+    assert run["evaluation"]["events_detected"] == 3
+    assert run["evaluation"]["events_expected"] == 4
+    assert run["evaluation"]["false_positives"] == []
+    assert run["coverage_score"] == 75

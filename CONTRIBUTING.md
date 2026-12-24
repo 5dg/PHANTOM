@@ -24,4 +24,4 @@ uv run python -m compileall -q phantom_api
 
 ## Scenario design checklist
 
-Each scenario needs an ATT&CK technique identifier, clear label, category, expected synthetic event, deterministic score, safety statement, and tests proving no host or network activity is represented as performed.
+Each scenario needs an ATT&CK technique identifier, clear label, category, synthetic events to detect, benign lookalikes to ignore, safety statement, and tests proving no host or network activity is represented as performed.
